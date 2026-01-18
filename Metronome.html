@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>메트로놈</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #e0ebd7;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 40px;
+            /* 전체 여백 증가 */
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 1.2rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: #666;
+            margin: 0 0 30px 0;
+            opacity: 0.8;
+        }
+
+        .bpm-container {
+            margin: 0 0 30px 0;
+            /* 여백 조정 */
+            padding: 15px 25px;
+            /* 패딩 추가 */
+            background-color: rgba(255, 255, 255, 0.3);
+            /* 반투명 배경 추가 */
+            border-radius: 10px;
+        }
+
+        .controls {
+            margin: 0 0 40px 0;
+            /* 여백 증가 */
+        }
+
+        .controls button {
+            padding: 12px 25px;
+            /* 버튼 크기 증가 */
+            margin: 0 10px;
+            /* 버튼 간격 증가 */
+            border-radius: 25px;
+            /* 더 둥근 모서리 */
+            font-size: 16px;
+            transition: transform 0.2s ease;
+            /* 호버 효과 추가 */
+        }
+
+        .controls button:hover {
+            transform: translateY(-2px);
+            /* 호버 시 살짝 위로 */
+        }
+
+        .metronome-display {
+            width: 200px;
+            height: 300px;
+            margin-top: 30px;
+            /* 여백 조정 */
+        }
+
+        .bpm-container label {
+            margin-right: 10px;
+        }
+
+        .bpm-container input {
+            width: 60px;
+            padding: 5px;
+            text-align: center;
+        }
+
+        .controls {
+            margin: 20px 0;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        #startBtn {
+            background-color: #4a90e2;
+            color: white;
+        }
+
+        #stopBtn {
+            background-color: #e2804a;
+            color: white;
+        }
+
+        .metronome-display {
+            width: 200px;
+            height: 300px;
+            background-color: transparent;
+            border: none;
+            position: relative;
+            margin-top: 20px;
+        }
+
+        .pendulum {
+            width: 6px;
+            /* 4px에서 6px로 증가 */
+            height: 220px;
+            background-color: black;
+            position: absolute;
+            left: 50%;
+            bottom: 90px;
+            /* 110px에서 90px로 변경하여 아래로 이동 */
+            transform-origin: bottom;
+            transform: rotate(0deg);
+        }
+
+        .weight {
+            width: 40px;
+            height: 40px;
+            background-color: #4CAF50;
+            border-radius: 50%;
+            position: absolute;
+            bottom: -20px;
+            left: -18px;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            padding: 10px 18px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #1e3c72;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-btn::before {
+            content: '←';
+            font-size: 18px;
+        }
+
+        .back-btn:hover {
+            background: #f8f9fa;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .back-btn:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+    <button class="back-btn" onclick="window.location.href='index.html'">뒤로</button>
+    <h1>메트로놈</h1>
+    <div class="subtitle">하제운과 곰마실아이들</div>
+
+    <div class="bpm-container">
+        <label for="bpm">BPM</label>
+        <input type="number" id="bpm" value="100" min="30" max="300">
+    </div> <!-- 잘못된 } 를 올바른 div 종료 태그로 수정 -->
+
+    <div class="controls">
+        <button id="startBtn">시작</button>
+        <button id="stopBtn">정지</button>
+    </div>
+
+    <div class="metronome-display">
+        <div class="pendulum">
+            <div class="weight"></div>
+        </div>
+    </div>
+
+    <script>
+        let isPlaying = false;
+        let animationId;
+        let startTime;
+        let bpm = 100;
+
+        const pendulum = document.querySelector('.pendulum');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const bpmInput = document.getElementById('bpm');
+
+        // BPM 설정 업데이트
+        function updateBPM() {
+            bpm = parseInt(bpmInput.value);
+            if (isPlaying) {
+                stopMetronome();
+                startMetronome();
+            }
+        }
+
+        let audioContext = null;
+        let nextNoteTime = 0;
+        let timerID = null;
+
+        // 오디오 컨텍스트 초기화
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                nextNoteTime = audioContext.currentTime;
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        // 비트음 생성 및 재생
+        function scheduleNote(time) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.type = "sine";
+            oscillator.frequency.value = 800; // 비트음 주파수
+
+            gainNode.gain.setValueAtTime(0.5, time);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.start(time);
+            oscillator.stop(time + 0.05);
+        }
+
+        // 비트 타이밍 스케줄러
+        function scheduler() {
+            while (nextNoteTime < audioContext.currentTime + 0.1) {
+                scheduleNote(nextNoteTime);
+                nextNoteTime += 60 / bpm;
+            }
+            timerID = window.setTimeout(scheduler, 25);
+        }
+
+        // 진자(Pendulum) 애니메이션
+        function animate(timestamp) {
+            if (!startTime) startTime = timestamp;
+            const elapsed = timestamp - startTime;
+
+            // 한 주기는 왼쪽으로 갔다 오른쪽으로 오는 것 (2비트 소요)
+            const duration = (60 / bpm) * 1000 * 2;
+            const position = (elapsed % duration) / duration;
+            const angle = Math.sin(position * Math.PI * 2) * 45;
+
+            pendulum.style.transform = `rotate(${angle}deg)`;
+
+            if (isPlaying) {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+
+        // 메트로놈 시작
+        function startMetronome() {
+            if (!isPlaying) {
+                initAudio();
+                isPlaying = true;
+                startTime = null;
+                scheduler();
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+
+        // 메트로놈 정지
+        function stopMetronome() {
+            isPlaying = false;
+            if (timerID) {
+                window.clearTimeout(timerID);
+                timerID = null;
+            }
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            pendulum.style.transform = 'rotate(0deg)';
+        }
+
+        startBtn.addEventListener('click', startMetronome);
+        stopBtn.addEventListener('click', stopMetronome);
+        bpmInput.addEventListener('change', updateBPM);
+    </script>
+    <script src="capacitor.js"></script>
+    <script>
+        const { App, ScreenOrientation } = typeof Capacitor !== 'undefined' ? Capacitor.Plugins : {};
+
+        async function initOrientation() {
+            try {
+                if (ScreenOrientation) {
+                    await ScreenOrientation.lock({ orientation: 'portrait' });
+                }
+            } catch (e) {
+                console.log('Orientation lock failed:', e);
+            }
+        }
+        window.addEventListener('load', initOrientation);
+
+        if (App) {
+            App.addListener('backButton', () => {
+                window.location.href = 'index.html';
+            });
+        }
+    </script>
+</body>
+
+</html>
